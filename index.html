@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en" class="theme-light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Activity Planner</title>
+    <meta name="description" content="Modern calendar for daily and future activities with reminders and backups." />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🗓️</text></svg>">
+  </head>
+  <body>
+    <!-- Global loading spinner -->
+    <div id="loader" aria-hidden="true">
+      <div class="spinner"></div>
+      <div class="loader-text">Loading your planner…</div>
+    </div>
+
+    <!-- Confetti canvas -->
+    <canvas id="confettiCanvas" class="confetti" aria-hidden="true"></canvas>
+
+    <!-- App header -->
+    <header class="app-header">
+      <div class="brand">
+        <span class="logo">🗓️</span>
+        <h1>Activity Planner</h1>
+      </div>
+
+      <div class="controls">
+        <button id="themeToggle" class="theme-toggle" aria-label="Toggle theme" title="Toggle theme">
+          <span class="icon sun">☀️</span>
+          <span class="icon moon">🌙</span>
+        </button>
+
+        <div class="search-group">
+          <input id="searchInput" type="search" placeholder="Search by keyword" aria-label="Search activities" />
+          <input id="fromDate" type="date" aria-label="From date" />
+          <input id="toDate" type="date" aria-label="To date" />
+          <button id="clearFilters" class="btn subtle" title="Clear filters">Clear</button>
+        </div>
+
+        <div class="backup-group">
+          <button id="exportJson" class="btn">Export JSON</button>
+          <button id="exportCsv" class="btn">Export CSV</button>
+          <label class="import-label">
+            <input id="importFile" type="file" accept=".json,.csv" hidden />
+            <span class="btn">Import</span>
+          </label>
+        </div>
+
+        <div class="auth-group">
+          <span id="welcomeUser" class="welcome"></span>
+          <button id="logoutBtn" class="btn danger">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Auth view -->
+    <main id="authView" class="view auth-view" aria-live="polite">
+      <form id="loginForm" class="card glass" autocomplete="on">
+        <h2>Welcome</h2>
+        <p class="muted">Create a simple local account to start planning.</p>
+        <div class="field">
+          <label for="username">Username</label>
+          <input id="username" name="username" required minlength="3" />
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" required minlength="4" />
+        </div>
+        <div class="field">
+          <label class="checkbox">
+            <input id="rememberMe" type="checkbox" /> <span>Remember me on this device</span>
+          </label>
+        </div>
+        <button class="btn primary" type="submit">Enter Planner</button>
+        <p class="muted small">This is local-only and not secure for sensitive data.</p>
+      </form>
+    </main>
+
+    <!-- App view -->
+    <main id="appView" class="view app-view" hidden>
+      <section class="calendar-header">
+        <div class="month-nav">
+          <button id="prevMonth" class="btn circle" aria-label="Previous month">‹</button>
+          <h2 id="monthLabel" class="month-label">Month YYYY</h2>
+          <button id="nextMonth" class="btn circle" aria-label="Next month">›</button>
+        </div>
+        <div class="today-ctrl">
+          <button id="todayBtn" class="btn subtle">Today</button>
+          <button id="addActivityBtn" class="btn primary">Add activity</button>
+        </div>
+      </section>
+
+      <section class="calendar-container">
+        <div class="weekday-row">
+          <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+        </div>
+        <div id="calendarGrid" class="calendar-grid" aria-live="polite"></div>
+      </section>
+
+      <section class="bottom-panel">
+        <div class="panel-header">
+          <h3 id="selectedDateLabel">Activities</h3>
+          <div class="panel-actions">
+            <label class="checkbox">
+              <input id="showCompleted" type="checkbox" checked />
+              <span>Show completed</span>
+            </label>
+            <button id="clearDay" class="btn danger subtle" title="Delete all for day">Clear day</button>
+          </div>
+        </div>
+        <ul id="activityList" class="activity-list"></ul>
+      </section>
+    </main>
+
+    <!-- Modal -->
+    <dialog id="activityModal" class="modal">
+      <form id="activityForm" class="card glass" method="dialog">
+        <div class="modal-header">
+          <h3 id="modalTitle">Add activity</h3>
+          <button type="button" class="btn circle close-btn" id="closeModal" aria-label="Close">✕</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="activityTitle">Title</label>
+            <input id="activityTitle" required maxlength="120" />
+          </div>
+          <div class="field">
+            <label for="activityDate">Date</label>
+            <input id="activityDate" type="date" required />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="activityTime">Time</label>
+            <input id="activityTime" type="time" />
+          </div>
+          <div class="field">
+            <label for="activityReminder">Reminder</label>
+            <select id="activityReminder">
+              <option value="none">No reminder</option>
+              <option value="at">At time</option>
+              <option value="5">5 min before</option>
+              <option value="15">15 min before</option>
+              <option value="60">1 hour before</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="activityNotes">Notes</label>
+          <textarea id="activityNotes" rows="4" placeholder="Details, links, checklist…"></textarea>
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn" value="cancel" type="button" id="cancelModal">Cancel</button>
+          <button class="btn primary" value="default" id="saveActivity">Save</button>
+        </div>
+
+        <input type="hidden" id="activityId" />
+      </form>
+    </dialog>
+
+    <template id="activityItemTemplate">
+      <li class="activity-item" draggable="true">
+        <div class="left">
+          <button class="check btn circle" title="Mark complete" aria-label="Complete">✓</button>
+          <div class="content">
+            <div class="title"></div>
+            <div class="meta"></div>
+          </div>
+        </div>
+        <div class="right">
+          <button class="edit btn circle" title="Edit" aria-label="Edit">✎</button>
+          <button class="delete btn circle danger" title="Delete" aria-label="Delete">🗑️</button>
+        </div>
+      </li>
+    </template>
+
+    <script src="app.js" defer></script>
+  </body>
+</html>
